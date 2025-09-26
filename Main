@@ -1,0 +1,318 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+
+public class Main extends JFrame {
+    private No raiz;
+    private JTextArea outputArea;
+    private JTextField campoValor;
+    private JTextField campoValorNo;
+
+    public Main() {
+        raiz = null;
+
+        setTitle("ARVOREBINARIA");
+        setSize(600, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout());
+
+
+        JPanel painelControles = new JPanel();
+        painelControles.setLayout(new FlowLayout());
+
+        campoValor = new JTextField(10);
+        painelControles.add(campoValor);
+
+        JButton btnInserir = new JButton("inserir");
+        btnInserir.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                inserirNaArvore();
+            }
+        });
+        painelControles.add(btnInserir);
+
+        campoValor.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    inserirNaArvore();
+                }
+            }
+        });
+
+        JButton btnBalancear = new JButton("balancear");
+        btnBalancear.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                balancearArvore();
+            }
+        });
+        painelControles.add(btnBalancear);
+
+        JButton btnEspelhar = new JButton("espelhar");
+        btnEspelhar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                espelhar(raiz);
+                atualizarOutput("arvore espelhada.");
+                repaint();
+            }
+        });
+        painelControles.add(btnEspelhar);
+
+
+        painelControles.add(new JLabel("valor do nó:"));
+        campoValorNo = new JTextField(10);
+        painelControles.add(campoValorNo);
+
+        JButton btnInfoNo = new JButton("informações do Nó");
+        btnInfoNo.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                try {
+                    int valor = Integer.parseInt(campoValorNo.getText());
+                    String info = obterInformacoesNo(valor);
+                    atualizarOutput(info);
+                } catch (NumberFormatException ex) {
+                    atualizarOutput("Por favor, insira um número válido para o nó!");
+                }
+            }
+        });
+        painelControles.add(btnInfoNo);
+
+
+        JButton btnInfoArvore = new JButton("informações da arvore");
+        btnInfoArvore.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                String infoArvore = obterInformacoesArvore();
+                atualizarOutput(infoArvore);
+            }
+        });
+        painelControles.add(btnInfoArvore);
+
+
+        outputArea = new JTextArea(10, 50);
+        outputArea.setEditable(false);
+        outputArea.setBackground(Color.LIGHT_GRAY);
+        JScrollPane scrollPane = new JScrollPane(outputArea);
+        JPanel painelOutput = new JPanel();
+        painelOutput.add(scrollPane);
+
+
+        JPanel painelArvore = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                desenharArvore(g, raiz, getWidth() / 2, 50, 100);
+            }
+        };
+        painelArvore.setBackground(Color.WHITE);
+
+
+        add(painelControles, BorderLayout.NORTH);
+        add(painelArvore, BorderLayout.CENTER);
+        add(painelOutput, BorderLayout.SOUTH);
+
+        atualizarOutput("Árvore binária vazia.");  // Mensagem inicial
+    }
+
+
+    private void inserirNaArvore() {
+        try {
+            int valor = Integer.parseInt(campoValor.getText());
+            raiz = inserir(raiz, valor);
+            campoValor.setText("");
+            atualizarOutput("valor " + valor + " inserido com sucesso.");
+            repaint();
+        } catch (NumberFormatException ex) {
+            atualizarOutput("Por favor, insira um número válido!");
+        }
+    }
+
+
+    private No inserir(No raiz, int valor) {
+        if (raiz == null) {
+            return new No(valor);
+        }
+        if (valor < raiz.valor) {
+            raiz.esquerda = inserir(raiz.esquerda, valor);
+        } else if (valor > raiz.valor) {
+            raiz.direita = inserir(raiz.direita, valor);
+        }
+        return raiz;
+    }
+
+    private boolean estaBalanceada(No no) {
+        return Math.abs(altura(no.esquerda) - altura(no.direita)) <= 1;
+    }
+
+    private int altura(No no) {
+        if (no == null) {
+            return 0;
+        }
+        return 1 + Math.max(altura(no.esquerda), altura(no.direita));
+    }
+
+
+    private void balancearArvore() {
+        if (estaBalanceada(raiz)) {
+            atualizarOutput("arvore já está balanceada.");
+        } else {
+            StringBuilder sb = new StringBuilder();
+            raiz = balancear(raiz, sb);
+            atualizarOutput(sb.toString());
+            repaint();
+        }
+    }
+
+    private No balancear(No no, StringBuilder sb) {
+        if (no == null) {
+            return null;
+        }
+
+        no.esquerda = balancear(no.esquerda, sb);
+        no.direita = balancear(no.direita, sb);
+
+        if (Math.abs(altura(no.esquerda) - altura(no.direita)) > 1) {
+            if (altura(no.esquerda) > altura(no.direita)) {
+                no = rotacionarParaDireita(no, sb);
+            } else {
+                no = rotacionarParaEsquerda(no, sb);
+            }
+        }
+        return no;
+    }
+
+    private No rotacionarParaDireita(No y, StringBuilder sb) {
+        No x = y.esquerda;
+        No T2 = x.direita;
+        x.direita = y;
+        y.esquerda = T2;
+        sb.append("Rotação simples à direita.\n");
+        return x;
+    }
+
+    private No rotacionarParaEsquerda(No x, StringBuilder sb) {
+        No y = x.direita;
+        No T2 = y.esquerda;
+        y.esquerda = x;
+        x.direita = T2;
+        sb.append("Rotação simples à esquerda.\n");
+        return y;
+    }
+
+    private void espelhar(No no) {
+        if (no == null) {
+            return;
+        }
+        No temp = no.esquerda;
+        no.esquerda = no.direita;
+        no.direita = temp;
+
+        espelhar(no.esquerda);
+        espelhar(no.direita);
+    }
+
+
+    private String preOrdem(No no) {
+        if (no == null) {
+            return "";
+        }
+        return no.valor + " " + preOrdem(no.esquerda) + preOrdem(no.direita);
+    }
+
+    private String emOrdem(No no) {
+        if (no == null) {
+            return "";
+        }
+        return emOrdem(no.esquerda) + no.valor + " " + emOrdem(no.direita);
+    }
+
+    private String posOrdem(No no) {
+        if (no == null) {
+            return "";
+        }
+        return posOrdem(no.esquerda) + posOrdem(no.direita) + no.valor + " ";
+    }
+
+
+    private String obterInformacoesNo(int valor) {
+        No no = buscarNo(raiz, valor);
+        if (no != null) {
+            return "Valor: " + no.valor + ", filho esquerdo: " + (no.esquerda != null ? no.esquerda.valor : "null") +
+                    ", filho direito: " + (no.direita != null ? no.direita.valor : "null");
+        }
+        return "Nó não encontrado!";
+    }
+
+    private No buscarNo(No no, int valor) {
+        if (no == null || no.valor == valor) {
+            return no;
+        }
+        if (valor < no.valor) {
+            return buscarNo(no.esquerda, valor);
+        }
+        return buscarNo(no.direita, valor);
+    }
+
+
+    private String obterInformacoesArvore() {
+        int altura = altura(raiz);
+        boolean balanceada = estaBalanceada(raiz);
+        return "altura da árvore: " + altura + "\n" +
+                "A árvore está " + (balanceada ? "balanceada" : "desbalanceada") + "\n";
+    }
+
+
+    private void atualizarOutput(String mensagem) {
+        outputArea.setText(mensagem);
+    }
+
+
+    private void desenharArvore(Graphics g, No no, int x, int y, int espacamento) {
+        if (no == null) {
+            return;
+        }
+
+
+        g.setColor(Color.BLACK);
+        g.fillOval(x - 15, y - 15, 30, 30);
+        g.setColor(Color.WHITE);
+        g.drawString(String.valueOf(no.valor), x - 5, y + 5);
+
+
+        if (no.esquerda != null) {
+            g.setColor(Color.BLUE);
+            g.drawLine(x, y, x - espacamento, y + 50);
+            desenharArvore(g, no.esquerda, x - espacamento, y + 50, espacamento / 2);
+        }
+
+        if (no.direita != null) {
+            g.setColor(Color.RED);
+            g.drawLine(x, y, x + espacamento, y + 50);
+            desenharArvore(g, no.direita, x + espacamento, y + 50, espacamento / 2);
+        }
+    }
+
+    public static void main(String[] args) {
+        Main janela = new Main();
+        janela.setVisible(true);
+    }
+
+
+    public class No {
+        int valor;
+        No esquerda, direita;
+
+        public No(int valor) {
+            this.valor = valor;
+            this.esquerda = null;
+            this.direita = null;
+        }
+    }
+}
